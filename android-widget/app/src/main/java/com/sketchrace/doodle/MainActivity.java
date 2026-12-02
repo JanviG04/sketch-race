@@ -5,13 +5,19 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
@@ -24,6 +30,10 @@ import java.net.URI;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
+    private static final int INK = Color.rgb(71, 33, 55);
+    private static final int BERRY = Color.rgb(158, 56, 96);
+    private static final int BLUSH = Color.rgb(252, 229, 239);
+    private static final int LAVENDER = Color.rgb(238, 229, 252);
     private SharedPreferences settings;
     private LinearLayout body;
     private TextView status;
@@ -33,6 +43,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         settings = DoodleData.prefs(this);
         render();
+        DoodleWidget.refresh(this);
         DoodleMessages.setup(this);
     }
 
@@ -46,11 +57,20 @@ public final class MainActivity extends Activity {
         scroller.setFillViewport(true);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(22), dp(28), dp(22), dp(22));
-        body.setBackgroundColor(Color.rgb(250, 243, 255));
+        body.setPadding(dp(20), dp(12), dp(20), dp(24));
+        body.setBackgroundColor(Color.rgb(255, 247, 250));
         scroller.addView(body);
         setContentView(scroller);
-        text("Partner Doodles", 30);
+        TextView heart = text("♡", 28);
+        heart.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        heart.setGravity(Gravity.CENTER);
+        heart.setTextColor(BERRY);
+        heart.setPadding(0, 0, 0, 0);
+        TextView title = text("Partner Doodles", 34);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        title.setGravity(Gravity.CENTER);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        button("Play Together", LAVENDER, INK, view -> startActivity(new Intent(this, GameActivity.class)));
         if (settings.getString("token", null) == null) pairing();
         else drawing();
         status = text("", 16);
@@ -63,12 +83,12 @@ public final class MainActivity extends Activity {
         server.setSingleLine();
         server.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         server.setHint("Server URL");
-        body.addView(server);
+        styleInput(server);
         EditText code = new EditText(this);
         code.setSingleLine();
         code.setHint("Your partner’s pairing code");
-        body.addView(code);
-        button("Create pairing code", view -> pair(server, null));
+        styleInput(code);
+        button("Create pairing code", BERRY, Color.WHITE, view -> pair(server, null));
         button("Join your partner", view -> pair(server, code.getText().toString().trim()));
     }
 
@@ -120,10 +140,18 @@ public final class MainActivity extends Activity {
                 startActivity(Intent.createChooser(share, "Share with your partner"));
             });
         }
-        text("Draw something for your partner", 18);
+        TextView drawingTitle = text("Draw something for your partner", 19);
+        drawingTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        if (Build.VERSION.SDK_INT >= 28) drawingTitle.setAccessibilityHeading(true);
         Sketch sketch = new Sketch();
-        body.addView(sketch, new LinearLayout.LayoutParams(-1, -2));
-        button("Send doodle", view -> {
+        LinearLayout frame = new LinearLayout(this);
+        frame.setPadding(dp(7), dp(7), dp(7), dp(7));
+        GradientDrawable paper = rounded(Color.rgb(255, 252, 253), 18);
+        paper.setStroke(dp(1), Color.rgb(219, 160, 189), dp(4), dp(3));
+        frame.setBackground(paper);
+        frame.addView(sketch, new LinearLayout.LayoutParams(-1, -2));
+        body.addView(frame, new LinearLayout.LayoutParams(-1, -2));
+        button("Send doodle", BERRY, Color.WHITE, view -> {
             if (busy) return;
             if (!sketch.hasInk) {
                 status.setText("Draw something first.");
@@ -178,18 +206,59 @@ public final class MainActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(value);
         label.setTextSize(size);
-        label.setTextColor(Color.rgb(54, 33, 84));
+        label.setTextColor(INK);
         label.setPadding(0, dp(6), 0, dp(8));
         body.addView(label);
         return label;
     }
 
     private void button(String label, View.OnClickListener onClick) {
+        button(label, BLUSH, INK, onClick);
+    }
+
+    private void button(String label, int background, int foreground, View.OnClickListener onClick) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
+        button.setTextColor(foreground);
+        button.setTextSize(16);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setMinHeight(dp(48));
+        button.setPadding(dp(16), dp(8), dp(16), dp(8));
+        button.setStateListAnimator(null);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x28B95C89), rounded(background, 24), null));
         button.setOnClickListener(onClick);
-        body.addView(button);
+        addSpaced(button);
+    }
+
+    private void styleInput(EditText field) {
+        field.setTextColor(INK);
+        field.setHintTextColor(Color.rgb(113, 72, 94));
+        field.setMinHeight(dp(48));
+        field.setPadding(dp(14), 0, dp(14), 0);
+        field.setDefaultFocusHighlightEnabled(false);
+        GradientDrawable normal = rounded(Color.WHITE, 14);
+        normal.setStroke(dp(1), Color.rgb(223, 171, 195));
+        GradientDrawable focused = rounded(Color.WHITE, 14);
+        focused.setStroke(dp(2), BERRY);
+        android.graphics.drawable.StateListDrawable background = new android.graphics.drawable.StateListDrawable();
+        background.addState(new int[] { android.R.attr.state_focused }, focused);
+        background.addState(new int[0], normal);
+        field.setBackground(background);
+        addSpaced(field);
+    }
+
+    private GradientDrawable rounded(int fill, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(dp(radius));
+        return drawable;
+    }
+
+    private void addSpaced(View view) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        body.addView(view, params);
     }
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }

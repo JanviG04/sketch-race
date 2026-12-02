@@ -1,5 +1,9 @@
 # Sketch Race
 
+The **Play Together** game picker includes Sketch Race, **How Well Do You Know
+Me?**, **Memory Match**, and **Same Brain**. Pick a game when creating a room.
+Your partner joins the game you selected by entering your room code.
+
 [Partner Doodles for Android](android-widget/README.md) adds a home-screen
 widget for sharing sketches outside a match.
 

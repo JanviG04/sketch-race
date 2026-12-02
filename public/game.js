@@ -140,14 +140,22 @@ function showGallery(result) {
 
 function show(next) {
   if (state?.status === 'finished' && next.status !== 'finished') return;
+  if (next.duo && state?.duo && next.duo.revision < state.duo.revision) return;
   if (state && next.round < state.round) return;
+  const changed = next.duo && JSON.stringify(next) !== JSON.stringify(state);
   if (state?.round !== next.round || state?.status !== next.status) resetCanvas();
   state = next;
   $('lobby').hidden = true;
   $('waiting').hidden = next.status !== 'waiting';
-  $('race').hidden = next.status !== 'playing';
-  $('finish').hidden = next.status !== 'finished';
+  $('race').hidden = Boolean(next.duo) || next.status !== 'playing';
+  $('finish').hidden = Boolean(next.duo) || next.status !== 'finished';
+  $('duo-game').hidden = !next.duo || next.status === 'waiting';
   if (next.status === 'waiting') $('room-code').textContent = next.code;
+  if (next.duo) {
+    if (changed && next.status !== 'waiting') renderDuoGame($('duo-content'), next, sendMove);
+    if (next.status === 'finished') clearInterval(poll);
+    return;
+  }
   if (next.status === 'playing') {
     $('challenge').textContent = 'Draw ' + (/^[aeiou]/.test(next.prompt) ? 'an ' : 'a ') + next.prompt;
     $('round').textContent = `Round ${next.round + 1} of 3`;
@@ -165,6 +173,19 @@ function show(next) {
   }
 }
 
+async function sendMove(move) {
+  if (busy) return;
+  busy = true;
+  $('duo-feedback').textContent = '';
+  try {
+    show(await request(session.path + '/move', move, session.token));
+  } catch (error) {
+    $('duo-feedback').textContent = error.message || 'Couldn’t send your move. Try again.';
+  } finally {
+    busy = false;
+  }
+}
+
 $('room-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -179,7 +200,8 @@ $('room-form').addEventListener('submit', async event => {
   buttons.forEach(button => { button.disabled = true; });
   $('lobby-message').textContent = '';
   try {
-    const entered = await request(join ? '/api/join' : '/api/rooms', { name: $('name').value, code });
+    const game = new FormData(form).get('game');
+    const entered = await request(join ? '/api/join' : '/api/rooms', { name: $('name').value, code, game });
     session = { token: entered.token, path: '/api/rooms/' + entered.state.code };
     show(entered.state);
     poll = setInterval(async () => {
@@ -194,7 +216,7 @@ $('room-form').addEventListener('submit', async event => {
         if (draft && state?.round === draft.round && error.status !== 400) previewDirty = true;
         if (error.status === 404) {
           clearInterval(poll);
-          $('waiting').hidden = $('race').hidden = true;
+          $('waiting').hidden = $('race').hidden = $('duo-game').hidden = true;
           $('lobby').hidden = false;
           state = null;
           $('lobby-message').textContent = error.message;

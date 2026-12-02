@@ -4,12 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { labels, recognize } from './judge.mjs';
 import { createDoodleApi } from './doodles.mjs';
+import { createDuoGame, duoView, gameIds, playDuo } from './duo-games.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const maxAge = 2 * 60 * 60 * 1000;
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/game.js', ['game.js', 'text/javascript; charset=utf-8']],
+  ['/duo-ui.js', ['duo-ui.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
 
@@ -58,6 +60,10 @@ function makePlayer(name) {
 
 function view(room, player) {
   const opponent = room.players.find(other => other !== player);
+  if (room.duo) {
+    return { code: room.code, game: room.game, status: room.duo.finished ? 'finished'
+      : opponent ? 'playing' : 'waiting', duo: duoView(room, player) };
+  }
   return {
     code: room.code,
     status: room.winner ? 'finished' : room.players.length === 2 ? 'playing' : 'waiting',
@@ -120,7 +126,11 @@ export function createGameServer(judge = recognize, pick = () => {
           do {
             code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
           } while (rooms.has(code));
-          room = { code, players: [], prompts: pick(), winner: null, activity: Date.now() };
+          const game = body.game ?? 'sketch';
+          if (!gameIds.includes(game)) throw new GameError(400, 'Choose a game.');
+          room = { code, game, players: [], winner: null, activity: Date.now() };
+          if (game === 'sketch') room.prompts = pick();
+          else room.duo = createDuoGame(game);
           rooms.set(code, room);
         } else {
           room = rooms.get(String(body.code).trim().toUpperCase());
@@ -136,7 +146,7 @@ export function createGameServer(judge = recognize, pick = () => {
         return;
       }
 
-      const match = /^\/api\/rooms\/([A-Z2-9]{6})(\/(?:draw|preview))?$/.exec(url.pathname);
+      const match = /^\/api\/rooms\/([A-Z2-9]{6})(\/(?:draw|preview|move))?$/.exec(url.pathname);
       if (!match) throw new GameError(404, 'Page not found.');
       const room = rooms.get(match[1]);
       const player = room?.players.find(item => 'Bearer ' + item.token === req.headers.authorization);
@@ -148,6 +158,14 @@ export function createGameServer(judge = recognize, pick = () => {
       }
       if (req.method !== 'POST' || !match[2]) throw new GameError(405, 'Unsupported request.');
       const body = await readJson(req);
+      if (room.duo) {
+        if (match[2] !== '/move') throw new GameError(405, 'Use the game controls to make your move.');
+        const error = playDuo(room, player, body);
+        if (error) throw new GameError(409, error);
+        reply(200, view(room, player));
+        return;
+      }
+      if (match[2] === '/move') throw new GameError(405, 'Submit a drawing in Sketch Race.');
       if (match[2] === '/preview') {
         if (!room.winner && room.players.length === 2 && body.round === player.round && !player.checking) {
           const empty = Array.isArray(body.strokes) && body.strokes.length === 0;

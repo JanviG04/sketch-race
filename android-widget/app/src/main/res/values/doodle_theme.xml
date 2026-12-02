@@ -1,0 +1,10 @@
+<resources>
+    <style name="PartnerDoodlesTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF7FA</item>
+        <item name="android:statusBarColor">#FFF7FA</item>
+        <item name="android:navigationBarColor">#FFF7FA</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#9E3860</item>
+    </style>
+</resources>

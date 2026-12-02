@@ -4,6 +4,10 @@ Draw a small sketch and tap **Send doodle**. Your partner’s Android home-scree
 widget displays the latest doodle you sent. Each phone has its own pairing token.
 The doodle service stores only the latest sketch from each person.
 
+Tap **Play Together** at the top of the app to open the game picker and create
+or join a room. Tap **Back to doodles** to return to the widget and sketch
+controls.
+
 ## Try it on two phones on the same Wi-Fi
 
 1. Use Android Studio with JDK 17, Android SDK 35, and Gradle 8.11.1. Open this

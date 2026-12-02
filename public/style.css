@@ -42,6 +42,21 @@ canvas { display: block; width: 100%; height: auto; border: 2px dashed #b09cc5; 
 }
 .message:not(:empty) { margin: 12px 0 0; }
 #room-code { display: inline-block; padding: 8px 18px; margin-bottom: 16px; border-radius: 12px; background: #f0e3fd; font-size: 1.8rem; font-weight: 800; letter-spacing: .14em; }
+.game-picker { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.game-picker legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.game-picker label { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 4px 6px; margin: 0; padding: 10px; border: 1px solid #dac9ef; border-radius: 12px; cursor: pointer; }
+.game-picker label:has(:checked) { background: #f3e5ff; border-color: #8e56b4; }
+.game-picker input { width: auto; min-height: 0; margin: 5px 0 0; accent-color: #66319b; }
+.game-picker span { grid-column: 2; font-size: .875rem; font-weight: 400; }
+.score-line { color: #642a85; font-weight: 700; }
+.answer-options, .memory-board { display: grid; gap: 8px; margin: 12px 0 20px; }
+.answer-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.memory-board { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 460px; }
+.memory-board button { min-height: 44px; aspect-ratio: 1; padding: 0; font-size: clamp(1.3rem, 6vw, 2.15rem); }
+.memory-board button:disabled { opacity: 1; cursor: default; }
+.memory-board .card-up { background: #fff1fa; }
+.memory-board .card-matched { background: #e6f5e9; border-color: #66956f; }
+.game-exit { display: inline-block; margin-top: 18px; color: #532879; font-weight: 700; }
 #gallery { display: grid; gap: 10px; margin: 22px 0; }
 .gallery-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 18%) minmax(0, 1fr); align-items: center; gap: clamp(5px, 2vw, 16px); text-align: center; overflow-wrap: anywhere; }
 .gallery-prompt { display: grid; font-size: .875rem; line-height: 1.35; }

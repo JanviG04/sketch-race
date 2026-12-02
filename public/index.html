@@ -3,20 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sketch Race</title>
+  <title>Play Together</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/duo-ui.js" defer></script>
   <script src="/game.js" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <p class="brand">Sketch Race <span aria-hidden="true">✳</span></p>
-      <p>Two players. Three drawings. One winner.</p>
+      <p class="brand">Play Together <span aria-hidden="true">♡</span></p>
     </header>
     <section id="lobby" class="card lobby">
-      <h1>Ready to draw?</h1>
+      <h1>Pick a game for two</h1>
       <p>Create a room and share its code, or join your partner’s room.</p>
       <form id="room-form">
+        <fieldset class="game-picker">
+          <legend>Game for a new room</legend>
+          <label><input type="radio" name="game" value="sketch" checked><strong>Sketch Race</strong><span>Race through three drawings</span></label>
+          <label><input type="radio" name="game" value="know"><strong>How Well Do You Know Me?</strong><span>Guess your partner’s answers</span></label>
+          <label><input type="radio" name="game" value="memory"><strong>Memory Match</strong><span>Find more matching pairs</span></label>
+          <label><input type="radio" name="game" value="same"><strong>Same Brain</strong><span>See how often your choices match</span></label>
+        </fieldset>
         <label for="name">Your name</label>
         <input id="name" name="name" maxlength="24" required autocomplete="nickname">
         <label for="code">Room code to join</label>
@@ -30,9 +37,14 @@
     </section>
     <section id="waiting" class="card lobby" hidden>
       <h1>Invite your partner</h1>
-      <p>Have them open Sketch Race and enter this room code.</p>
+      <p>Have them open Play Together and enter this room code.</p>
       <output id="room-code"></output>
       <p role="status">Waiting for the second player…</p>
+    </section>
+    <section id="duo-game" class="card" hidden>
+      <div id="duo-content"></div>
+      <p id="duo-feedback" class="message" role="status"></p>
+      <a class="game-exit" href="/">Back to game picker</a>
     </section>
     <section id="race" class="card" hidden>
       <div class="race-top">
