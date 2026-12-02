@@ -34,6 +34,10 @@ button:disabled { opacity: .58; cursor: wait; }
 canvas { display: block; width: 100%; height: auto; border: 2px dashed #b09cc5; border-radius: 12px; background: white; touch-action: none; cursor: crosshair; }
 .canvases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .canvas-label { margin: 0 0 6px; font-size: .95rem; }
+.drawing-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.drawing-tools label { margin: 0; }
+.drawing-tools select { display: block; min-height: 40px; font: inherit; color: inherit; border: 1px solid #897799; border-radius: 9px; padding: 5px 28px 5px 10px; background: #fff; }
+#pen-swatch { width: 32px; height: 32px; border: 1px solid #897799; border-radius: 50%; margin-bottom: 4px; }
 #partner-canvas { background: #faf6ff; touch-action: auto; cursor: default; }
 #partner-empty { margin: 4px 0 0; font-size: .875rem; color: #674c7e; }
 @media (max-width: 540px) {

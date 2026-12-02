@@ -38,24 +38,33 @@ test('players share prompts, advance separately, and the first to finish wins', 
   const first = await api('/api/rooms', { name: 'Janvi' });
   assert.equal(first.state.status, 'waiting');
   const code = first.state.code;
+  const mistaken = await api('/api/rooms', { name: 'Sam' });
+  const abandoned = '/api/rooms/' + mistaken.state.code;
+  await api(abandoned + '/reset', {}, first.token, 404);
+  assert.deepEqual(await api(abandoned + '/reset', {}, mistaken.token), { reset: true });
+  await api('/api/join', { name: 'Visitor', code: mistaken.state.code }, undefined, 404);
   const second = await api('/api/join', { name: 'Sam', code });
   assert.equal(second.state.prompt, 'apple');
   const room = '/api/rooms/' + code;
   assert.equal((await api(room, undefined, first.token)).prompt, 'apple');
   await api('/api/join', { name: 'Visitor', code }, undefined, 409);
   await api(room, undefined, 'invalid', 404);
+  await api(room + '/reset', {}, first.token, 409);
 
   const strokes = offset => [[[15 + offset, 45], [20, 40]]];
-  const preview = (round, points) => api(room + '/preview', { round, strokes: points }, first.token);
-  const draw = (player, round, expected, offset = 0) => api(room + '/draw', {
-    round, strokes: strokes(offset),
+  const preview = (round, points, background) => api(room + '/preview', { round, strokes: points, background }, first.token);
+  const colored = [[[17, 45], [20, 40], '#ff9ac8']];
+  const draw = (player, round, expected, offset = 0, drawing = {}) => api(room + '/draw', {
+    round, strokes: strokes(offset), ...drawing,
   }, player.token, expected);
-  await preview(0, strokes(1));
-  assert.deepEqual((await api(room, undefined, second.token)).opponentPreview, strokes(1));
+  await preview(0, colored, 'black');
+  const live = await api(room, undefined, second.token);
+  assert.deepEqual(live.opponentPreview, colored);
+  assert.equal(live.opponentBackground, 'black');
   await preview(0, []);
   assert.deepEqual((await api(room, undefined, second.token)).opponentPreview, []);
   assert.equal((await draw(first, 0)).state.round, 0);
-  const retry = await draw(first, 0, 200, 2);
+  const retry = await draw(first, 0, 200, 2, { strokes: colored, background: 'black' });
   assert.equal(retry.state.prompt, 'house');
   assert.equal(retry.state.results, undefined);
   await preview(0, strokes(5));
@@ -69,13 +78,22 @@ test('players share prompts, advance separately, and the first to finish wins', 
   assert.equal(final.state.won, true);
   assert.equal(final.state.status, 'finished');
   assert.deepEqual(final.state.results, [
-    { prompt: 'apple', you: strokes(2), opponent: strokes(0) },
-    { prompt: 'house', you: strokes(0), opponent: strokes(4) },
-    { prompt: 'fish', you: strokes(0), opponent: null },
+    { prompt: 'apple', you: colored, opponent: strokes(0), youBackground: 'black', opponentBackground: 'white' },
+    { prompt: 'house', you: strokes(0), opponent: strokes(4), youBackground: 'white', opponentBackground: 'white' },
+    { prompt: 'fish', you: strokes(0), opponent: null, youBackground: 'white', opponentBackground: 'white' },
   ]);
   const opponent = await api(room, undefined, second.token);
   assert.equal(opponent.winner, 'Janvi');
   assert.equal(opponent.won, false);
-  assert.deepEqual(opponent.results[0], { prompt: 'apple', you: strokes(0), opponent: strokes(2) });
+  assert.deepEqual(opponent.results[0], {
+    prompt: 'apple', you: strokes(0), opponent: colored, youBackground: 'white', opponentBackground: 'black',
+  });
   await draw(second, 1, 409);
+  assert.equal((await api(room + '/replay', { match: 1 }, first.token)).replayReady, true);
+  const replay = await api(room + '/replay', { match: 1 }, second.token);
+  assert.equal(replay.code, code);
+  assert.equal(replay.match, 2);
+  assert.equal(replay.round, 0);
+  assert.equal(replay.status, 'playing');
+  await api(room + '/draw', { match: 1, round: 0, strokes: colored }, first.token, 409);
 });

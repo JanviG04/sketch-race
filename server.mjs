@@ -43,8 +43,9 @@ function validDrawing(strokes) {
   if (!Array.isArray(strokes) || strokes.length < 1 || strokes.length > 150) return false;
   let points = 0;
   for (const stroke of strokes) {
-    if (!Array.isArray(stroke) || stroke.length !== 2) return false;
-    const [xs, ys] = stroke;
+    if (!Array.isArray(stroke) || (stroke.length !== 2 && stroke.length !== 3)) return false;
+    const [xs, ys, color] = stroke;
+    if (color !== undefined && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) return false;
     if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length === 0 || xs.length !== ys.length) return false;
     points += xs.length;
     if (points > 6500 || !xs.every(validCoordinate) || !ys.every(validCoordinate)) return false;
@@ -55,16 +56,34 @@ function validDrawing(strokes) {
 const validCoordinate = value => Number.isFinite(value) && value >= 0 && value <= 768;
 
 function makePlayer(name) {
-  return { name, token: randomBytes(18).toString('base64url'), round: 0, checking: false, drawings: [], preview: [] };
+  return { name, token: randomBytes(18).toString('base64url'), ...drawingState() };
 }
 
-function view(room, player) {
+function drawingState() {
+  return { round: 0, checking: false, drawings: [], backgrounds: [], preview: [], previewBackground: 'white' };
+}
+
+function startMatch(room, pick) {
+  room.match++;
+  room.replay = new Set();
+  room.winner = null;
+  if (room.game === 'sketch') {
+    room.prompts = pick();
+    for (const player of room.players) Object.assign(player, drawingState());
+  } else {
+    room.duo = createDuoGame(room.game);
+  }
+}
+
+function view(room, player, seenMatch) {
   const opponent = room.players.find(other => other !== player);
+  const replay = { match: room.match, replayReady: room.replay.has(player) };
   if (room.duo) {
-    return { code: room.code, game: room.game, status: room.duo.finished ? 'finished'
+    return { ...replay, code: room.code, game: room.game, status: room.duo.finished ? 'finished'
       : opponent ? 'playing' : 'waiting', duo: duoView(room, player) };
   }
   return {
+    ...replay,
     code: room.code,
     status: room.winner ? 'finished' : room.players.length === 2 ? 'playing' : 'waiting',
     you: player.name,
@@ -74,12 +93,16 @@ function view(room, player) {
     opponentRound: opponent?.round ?? 0,
     winner: room.winner?.name ?? null,
     won: room.winner === player,
-    ...(!room.winner && opponent && { opponentPreview: opponent.preview }),
-    ...(room.winner && {
+    ...(!room.winner && opponent && {
+      opponentPreview: opponent.preview, opponentBackground: opponent.previewBackground,
+    }),
+    ...(room.winner && room.match !== seenMatch && {
       results: room.prompts.map((prompt, index) => ({
         prompt,
         you: player.drawings[index] ?? null,
         opponent: opponent.drawings[index] ?? null,
+        youBackground: player.backgrounds[index] ?? 'white',
+        opponentBackground: opponent.backgrounds[index] ?? 'white',
       })),
     }),
   };
@@ -128,9 +151,8 @@ export function createGameServer(judge = recognize, pick = () => {
           } while (rooms.has(code));
           const game = body.game ?? 'sketch';
           if (!gameIds.includes(game)) throw new GameError(400, 'Choose a game.');
-          room = { code, game, players: [], winner: null, activity: Date.now() };
-          if (game === 'sketch') room.prompts = pick();
-          else room.duo = createDuoGame(game);
+          room = { code, game, players: [], match: 0, activity: Date.now() };
+          startMatch(room, pick);
           rooms.set(code, room);
         } else {
           room = rooms.get(String(body.code).trim().toUpperCase());
@@ -146,18 +168,33 @@ export function createGameServer(judge = recognize, pick = () => {
         return;
       }
 
-      const match = /^\/api\/rooms\/([A-Z2-9]{6})(\/(?:draw|preview|move))?$/.exec(url.pathname);
+      const match = /^\/api\/rooms\/([A-Z2-9]{6})(\/(?:draw|preview|move|reset|replay))?$/.exec(url.pathname);
       if (!match) throw new GameError(404, 'Page not found.');
       const room = rooms.get(match[1]);
       const player = room?.players.find(item => 'Bearer ' + item.token === req.headers.authorization);
       if (!player) throw new GameError(404, 'Your game session is no longer available.');
       room.activity = Date.now();
       if (req.method === 'GET' && !match[2]) {
-        reply(200, view(room, player));
+        reply(200, view(room, player, Number(url.searchParams.get('seenMatch'))));
         return;
       }
       if (req.method !== 'POST' || !match[2]) throw new GameError(405, 'Unsupported request.');
       const body = await readJson(req);
+      const action = match[2];
+      if (action === '/reset') {
+        if (room.players.length !== 1) throw new GameError(409, 'Your partner already joined this room.');
+        rooms.delete(room.code);
+        reply(200, { reset: true });
+        return;
+      }
+      if ((body.match ?? 1) !== room.match) throw new GameError(409, 'A new match has already started.');
+      if (action === '/replay') {
+        if (!room.winner && !room.duo?.finished) throw new GameError(409, 'Finish this match first.');
+        room.replay.add(player);
+        if (room.replay.size === room.players.length) startMatch(room, pick);
+        reply(200, view(room, player));
+        return;
+      }
       if (room.duo) {
         if (match[2] !== '/move') throw new GameError(405, 'Use the game controls to make your move.');
         const error = playDuo(room, player, body);
@@ -166,11 +203,14 @@ export function createGameServer(judge = recognize, pick = () => {
         return;
       }
       if (match[2] === '/move') throw new GameError(405, 'Submit a drawing in Sketch Race.');
+      const background = body.background ?? 'white';
+      if (!['black', 'white'].includes(background)) throw new GameError(400, 'Choose a black or white canvas.');
       if (match[2] === '/preview') {
         if (!room.winner && room.players.length === 2 && body.round === player.round && !player.checking) {
           const empty = Array.isArray(body.strokes) && body.strokes.length === 0;
           if (!empty && !validDrawing(body.strokes)) throw new GameError(400, 'Preview is too large or invalid.');
           player.preview = body.strokes;
+          player.previewBackground = background;
         }
         reply(200, view(room, player));
         return;
@@ -182,8 +222,11 @@ export function createGameServer(judge = recognize, pick = () => {
         throw new GameError(400, 'Draw something on the canvas, or clear it and try a simpler sketch.');
       }
       player.drawings[player.round] = body.strokes;
+      player.backgrounds[player.round] = background;
       player.preview = body.strokes;
+      player.previewBackground = background;
       player.checking = true;
+      const judgingMatch = room.match;
       let guess;
       try {
         guess = await judge(body.strokes);
@@ -191,9 +234,9 @@ export function createGameServer(judge = recognize, pick = () => {
         console.error('Drawing judge:', error.message);
         throw new GameError(503, 'The drawing judge is unavailable. Try again in a moment.');
       } finally {
-        player.checking = false;
+        if (room.match === judgingMatch) player.checking = false;
       }
-      const accepted = !room.winner && guess === room.prompts[player.round];
+      const accepted = room.match === judgingMatch && !room.winner && guess === room.prompts[player.round];
       if (accepted) {
         player.preview = [];
         if (++player.round === 3) room.winner = player;

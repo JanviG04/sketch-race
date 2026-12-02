@@ -42,6 +42,12 @@ test('both quiz games hide answers, score correctly, and reveal after both respo
       if (round === count[game]) {
         assert.equal(advanced.status, 'finished');
         assert.deepEqual(advanced.duo.scores, game === 'know' ? [3, 3] : [5, 0]);
+        await api(path + '/replay', { match: 1 }, host.token);
+        const replay = await api(path + '/replay', { match: 1 }, guest.token);
+        assert.equal(replay.code, host.state.code);
+        assert.equal(replay.match, 2);
+        assert.equal(replay.duo.round, 1);
+        assert.deepEqual(replay.duo.scores, [0, 0]);
       }
     }
   }

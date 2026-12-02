@@ -35,6 +35,8 @@ function renderDuoGame(target, state, move) {
     const score = game.scores[game.seat] - game.scores[other];
     text('h2', state.game === 'same' ? 'Your results' : score === 0 ? 'It’s a tie!' : score > 0 ? 'You won!' : `${player} won!`);
     if (state.game === 'same') text('p', `You picked the same answer in ${game.scores[0]} of ${game.totalRounds} rounds.`);
+    const controls = text('div', '', 'actions');
+    button(controls, state.replayReady ? 'Waiting for your partner…' : 'Play again', 'replay', undefined, state.replayReady);
     return;
   }
 

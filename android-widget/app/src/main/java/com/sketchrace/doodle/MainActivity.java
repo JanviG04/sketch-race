@@ -20,10 +20,13 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -34,6 +37,10 @@ public final class MainActivity extends Activity {
     private static final int BERRY = Color.rgb(158, 56, 96);
     private static final int BLUSH = Color.rgb(252, 229, 239);
     private static final int LAVENDER = Color.rgb(238, 229, 252);
+    private static final String[] COLOR_NAMES = { "Black", "Cool white", "Red", "Hot pink",
+        "Baby pink", "Purple", "Blue", "Ice blue", "Turquoise", "Warm white", "Yellow", "Orange", "Gold" };
+    private static final int[] COLORS = { 0xff21182c, 0xfff0f8ff, 0xfff02b45, 0xfff52adc,
+        0xffff9ac8, 0xff982cdb, 0xff2962ef, 0xff50dfff, 0xff10cfac, 0xfffff2d9, 0xffffe352, 0xffff8a29, 0xffffb000 };
     private SharedPreferences settings;
     private LinearLayout body;
     private TextView status;
@@ -144,6 +151,7 @@ public final class MainActivity extends Activity {
         drawingTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
         if (Build.VERSION.SDK_INT >= 28) drawingTitle.setAccessibilityHeading(true);
         Sketch sketch = new Sketch();
+        drawingTools(sketch);
         LinearLayout frame = new LinearLayout(this);
         frame.setPadding(dp(7), dp(7), dp(7), dp(7));
         GradientDrawable paper = rounded(Color.rgb(255, 252, 253), 18);
@@ -157,7 +165,7 @@ public final class MainActivity extends Activity {
                 status.setText("Draw something first.");
                 return;
             }
-            Bitmap uploaded = sketch.bitmap.copy(Bitmap.Config.ARGB_8888, false);
+            Bitmap uploaded = sketch.snapshot();
             run("Sending your doodle…", () -> {
                 ByteArrayOutputStream png = new ByteArrayOutputStream();
                 uploaded.compress(Bitmap.CompressFormat.PNG, 100, png);
@@ -177,6 +185,53 @@ public final class MainActivity extends Activity {
             }
             manager.requestPinAppWidget(new ComponentName(this, DoodleWidget.class), null, null);
         });
+    }
+
+    private void drawingTools(Sketch sketch) {
+        LinearLayout toolbar = new LinearLayout(this);
+        Spinner background = addPicker(toolbar, "Canvas", new String[] { "White", "Black" });
+        Spinner color = addPicker(toolbar, "Pen color", COLOR_NAMES);
+        color.setSelection(5);
+        background.setOnItemSelectedListener(new Selection() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                sketch.background = position == 0 ? Color.WHITE : Color.BLACK;
+                int currentColor = color.getSelectedItemPosition();
+                if (position == 1 && currentColor == 0) color.setSelection(1);
+                if (position == 0 && (currentColor == 1 || currentColor == 9)) color.setSelection(0);
+                sketch.invalidate();
+            }
+        });
+        color.setOnItemSelectedListener(new Selection() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                sketch.color = COLORS[position];
+            }
+        });
+        body.addView(toolbar);
+    }
+
+    private Spinner addPicker(LinearLayout toolbar, String name, String[] choices) {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(0, 0, dp(8), dp(8));
+        toolbar.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView label = new TextView(this);
+        label.setText(name);
+        label.setTextColor(INK);
+        label.setTextSize(14);
+        column.addView(label);
+        Spinner picker = new Spinner(this);
+        picker.setId(View.generateViewId());
+        label.setLabelFor(picker.getId());
+        picker.setMinimumHeight(dp(44));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, choices);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        picker.setAdapter(adapter);
+        column.addView(picker, new LinearLayout.LayoutParams(-1, -2));
+        return picker;
+    }
+
+    private abstract static class Selection implements AdapterView.OnItemSelectedListener {
+        @Override public void onNothingSelected(AdapterView<?> parent) {}
     }
 
     private interface Work { void execute() throws Exception; }
@@ -267,22 +322,31 @@ public final class MainActivity extends Activity {
         final Bitmap bitmap = Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888);
         final Canvas drawing = new Canvas(bitmap);
         final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int background = Color.WHITE;
+        int color = COLORS[5];
         boolean hasInk;
         float lastX, lastY;
 
         Sketch() {
             super(MainActivity.this);
             setContentDescription("Drawing area");
-            pen.setColor(Color.rgb(99, 43, 142));
             pen.setStrokeWidth(6);
             pen.setStrokeCap(Paint.Cap.ROUND);
             clear();
         }
 
         void clear() {
-            bitmap.eraseColor(Color.WHITE);
+            bitmap.eraseColor(Color.TRANSPARENT);
             hasInk = false;
             invalidate();
+        }
+
+        Bitmap snapshot() {
+            Bitmap result = Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888);
+            Canvas copy = new Canvas(result);
+            copy.drawColor(background);
+            copy.drawBitmap(bitmap, 0, 0, null);
+            return result;
         }
 
         @Override protected void onMeasure(int width, int height) {
@@ -291,6 +355,7 @@ public final class MainActivity extends Activity {
         }
 
         @Override protected void onDraw(Canvas target) {
+            target.drawColor(background);
             target.save();
             target.scale(getWidth() / 384f, getHeight() / 384f);
             target.drawBitmap(bitmap, 0, 0, null);
@@ -303,6 +368,7 @@ public final class MainActivity extends Activity {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     getParent().requestDisallowInterceptTouchEvent(true);
+                    pen.setColor(color);
                     drawing.drawCircle(x, y, 3, pen);
                     hasInk = true;
                     break;

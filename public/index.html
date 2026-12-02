@@ -40,6 +40,8 @@
       <p>Have them open Play Together and enter this room code.</p>
       <output id="room-code"></output>
       <p role="status">Waiting for the second player…</p>
+      <button id="reset-room" class="secondary" type="button">Reset room</button>
+      <p id="waiting-message" class="message" role="status"></p>
     </section>
     <section id="duo-game" class="card" hidden>
       <div id="duo-content"></div>
@@ -52,6 +54,13 @@
         <span id="round" class="badge"></span>
       </div>
       <div id="progress" class="progress"></div>
+      <div class="drawing-tools">
+        <label>Canvas
+          <select id="canvas-background"><option value="white">White</option><option value="black">Black</option></select>
+        </label>
+        <label>Pen color <select id="pen-color"></select></label>
+        <span id="pen-swatch" aria-hidden="true"></span>
+      </div>
       <div class="canvases">
         <div>
           <h2 class="canvas-label">Your drawing</h2>
@@ -73,7 +82,11 @@
       <h1 id="finish-title"></h1>
       <p id="finish-copy"></p>
       <div id="gallery" aria-label="Drawings by round"></div>
-      <button id="again" type="button">Back to lobby</button>
+      <div class="actions">
+        <button id="replay-sketch" type="button">Play again</button>
+        <button id="again" type="button" class="secondary">Back to lobby</button>
+      </div>
+      <p id="replay-message" class="message" role="status"></p>
     </section>
   </main>
 </body>
