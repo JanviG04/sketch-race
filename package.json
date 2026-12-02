@@ -1,0 +1,14 @@
+{
+  "name": "sketch-race",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.16.0"
+  },
+  "optionalDependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

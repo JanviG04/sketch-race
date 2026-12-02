@@ -1,0 +1,195 @@
+import { createServer } from 'node:http';
+import { randomBytes, randomInt } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { labels, recognize } from './judge.mjs';
+import { createDoodleApi } from './doodles.mjs';
+
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const maxAge = 2 * 60 * 60 * 1000;
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/game.js', ['game.js', 'text/javascript; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+]);
+
+class GameError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 900_000) throw new GameError(413, 'This drawing is too large.');
+    chunks.push(chunk);
+  }
+  try {
+    const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
+    return data;
+  } catch {
+    throw new GameError(400, 'Please submit a valid request.');
+  }
+}
+
+function validDrawing(strokes) {
+  if (!Array.isArray(strokes) || strokes.length < 1 || strokes.length > 150) return false;
+  let points = 0;
+  for (const stroke of strokes) {
+    if (!Array.isArray(stroke) || stroke.length !== 2) return false;
+    const [xs, ys] = stroke;
+    if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length === 0 || xs.length !== ys.length) return false;
+    points += xs.length;
+    if (points > 6500 || !xs.every(validCoordinate) || !ys.every(validCoordinate)) return false;
+  }
+  return true;
+}
+
+const validCoordinate = value => Number.isFinite(value) && value >= 0 && value <= 768;
+
+function makePlayer(name) {
+  return { name, token: randomBytes(18).toString('base64url'), round: 0, checking: false, drawings: [], preview: [] };
+}
+
+function view(room, player) {
+  const opponent = room.players.find(other => other !== player);
+  return {
+    code: room.code,
+    status: room.winner ? 'finished' : room.players.length === 2 ? 'playing' : 'waiting',
+    you: player.name,
+    round: player.round,
+    prompt: room.players.length === 2 && !room.winner ? room.prompts[player.round] : null,
+    opponent: opponent?.name ?? null,
+    opponentRound: opponent?.round ?? 0,
+    winner: room.winner?.name ?? null,
+    won: room.winner === player,
+    ...(!room.winner && opponent && { opponentPreview: opponent.preview }),
+    ...(room.winner && {
+      results: room.prompts.map((prompt, index) => ({
+        prompt,
+        you: player.drawings[index] ?? null,
+        opponent: opponent.drawings[index] ?? null,
+      })),
+    }),
+  };
+}
+
+export function createGameServer(judge = recognize, pick = () => {
+  const available = [...labels];
+  return Array.from({ length: 3 }, () => available.splice(randomInt(available.length), 1)[0]);
+}, doodles = createDoodleApi()) {
+  const rooms = new Map();
+
+  return createServer(async (req, res) => {
+    const reply = (status, body) => {
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(body));
+    };
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (url.pathname.startsWith('/api/doodles/')) {
+        await doodles(req, url.pathname, readJson, reply);
+        return;
+      }
+      const file = files.get(url.pathname);
+      if (req.method === 'GET' && file) {
+        const [name, contentType] = file;
+        const content = await readFile(new URL('./public/' + name, import.meta.url));
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+        res.end(content);
+        return;
+      }
+
+      for (const [code, room] of rooms) {
+        if (Date.now() - room.activity > maxAge) rooms.delete(code);
+      }
+      if (req.method === 'POST' && ['/api/rooms', '/api/join'].includes(url.pathname)) {
+        const body = await readJson(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!name || name.length > 24) throw new GameError(400, 'Enter a name with 1 to 24 characters.');
+        const player = makePlayer(name);
+        let room;
+        if (url.pathname === '/api/rooms') {
+          if (rooms.size >= 500) throw new GameError(503, 'Too many open rooms. Try again later.');
+          let code;
+          do {
+            code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
+          } while (rooms.has(code));
+          room = { code, players: [], prompts: pick(), winner: null, activity: Date.now() };
+          rooms.set(code, room);
+        } else {
+          room = rooms.get(String(body.code).trim().toUpperCase());
+          if (!room) throw new GameError(404, 'That room code was not found.');
+          if (room.players.length !== 1) throw new GameError(409, 'This room already has two players.');
+          if (room.players[0].name.toLowerCase() === name.toLowerCase()) {
+            throw new GameError(409, 'Choose a different name for the second player.');
+          }
+        }
+        room.players.push(player);
+        room.activity = Date.now();
+        reply(200, { token: player.token, state: view(room, player) });
+        return;
+      }
+
+      const match = /^\/api\/rooms\/([A-Z2-9]{6})(\/(?:draw|preview))?$/.exec(url.pathname);
+      if (!match) throw new GameError(404, 'Page not found.');
+      const room = rooms.get(match[1]);
+      const player = room?.players.find(item => 'Bearer ' + item.token === req.headers.authorization);
+      if (!player) throw new GameError(404, 'Your game session is no longer available.');
+      room.activity = Date.now();
+      if (req.method === 'GET' && !match[2]) {
+        reply(200, view(room, player));
+        return;
+      }
+      if (req.method !== 'POST' || !match[2]) throw new GameError(405, 'Unsupported request.');
+      const body = await readJson(req);
+      if (match[2] === '/preview') {
+        if (!room.winner && room.players.length === 2 && body.round === player.round && !player.checking) {
+          const empty = Array.isArray(body.strokes) && body.strokes.length === 0;
+          if (!empty && !validDrawing(body.strokes)) throw new GameError(400, 'Preview is too large or invalid.');
+          player.preview = body.strokes;
+        }
+        reply(200, view(room, player));
+        return;
+      }
+      if (room.winner || room.players.length !== 2 || body.round !== player.round || player.checking) {
+        throw new GameError(409, 'This drawing cannot be checked right now.');
+      }
+      if (!validDrawing(body.strokes)) {
+        throw new GameError(400, 'Draw something on the canvas, or clear it and try a simpler sketch.');
+      }
+      player.drawings[player.round] = body.strokes;
+      player.preview = body.strokes;
+      player.checking = true;
+      let guess;
+      try {
+        guess = await judge(body.strokes);
+      } catch (error) {
+        console.error('Drawing judge:', error.message);
+        throw new GameError(503, 'The drawing judge is unavailable. Try again in a moment.');
+      } finally {
+        player.checking = false;
+      }
+      const accepted = !room.winner && guess === room.prompts[player.round];
+      if (accepted) {
+        player.preview = [];
+        if (++player.round === 3) room.winner = player;
+      }
+      reply(200, { accepted, guess, state: view(room, player) });
+    } catch (error) {
+      if (!(error instanceof GameError)) console.error(error);
+      reply(error.status || 500, { error: error.status ? error.message : 'Something went wrong.' });
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT || 4173);
+  const host = process.env.SKETCH_HOST || '127.0.0.1';
+  createGameServer().listen(port, host, () => console.log(`Sketch Race is ready at http://${host}:${port}`));
+}

@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'com.sketchrace.doodle'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.sketchrace.doodle'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.10.1'
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}

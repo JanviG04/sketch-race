@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sketch Race</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/game.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">Sketch Race <span aria-hidden="true">✳</span></p>
+      <p>Two players. Three drawings. One winner.</p>
+    </header>
+    <section id="lobby" class="card lobby">
+      <h1>Ready to draw?</h1>
+      <p>Create a room and share its code, or join your partner’s room.</p>
+      <form id="room-form">
+        <label for="name">Your name</label>
+        <input id="name" name="name" maxlength="24" required autocomplete="nickname">
+        <label for="code">Room code to join</label>
+        <input id="code" name="code" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Enter your partner’s code">
+        <div class="actions">
+          <button type="submit" value="create">Create room</button>
+          <button type="submit" class="secondary" value="join">Join room</button>
+        </div>
+        <p id="lobby-message" class="message" role="status"></p>
+      </form>
+    </section>
+    <section id="waiting" class="card lobby" hidden>
+      <h1>Invite your partner</h1>
+      <p>Have them open Sketch Race and enter this room code.</p>
+      <output id="room-code"></output>
+      <p role="status">Waiting for the second player…</p>
+    </section>
+    <section id="race" class="card" hidden>
+      <div class="race-top">
+        <h1 id="challenge"></h1>
+        <span id="round" class="badge"></span>
+      </div>
+      <div id="progress" class="progress"></div>
+      <div class="canvases">
+        <div>
+          <h2 class="canvas-label">Your drawing</h2>
+          <canvas id="canvas" width="768" height="480" aria-label="Drawing canvas. Draw with your finger, a stylus, or a mouse."></canvas>
+        </div>
+        <div>
+          <h2 class="canvas-label" id="partner-label">Partner’s live drawing</h2>
+          <canvas id="partner-canvas" width="768" height="480" role="img" aria-labelledby="partner-label"></canvas>
+          <p id="partner-empty">Waiting for your partner to draw…</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="check" type="button">Check drawing</button>
+        <button id="clear" type="button" class="secondary">Clear canvas</button>
+      </div>
+      <p id="feedback" class="message" role="status"></p>
+    </section>
+    <section id="finish" class="card" hidden>
+      <h1 id="finish-title"></h1>
+      <p id="finish-copy"></p>
+      <div id="gallery" aria-label="Drawings by round"></div>
+      <button id="again" type="button">Back to lobby</button>
+    </section>
+  </main>
+</body>
+</html>

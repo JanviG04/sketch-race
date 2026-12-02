@@ -1,0 +1,8 @@
+data/
+node_modules/
+android-widget/.gradle/
+android-widget/**/build/
+android-widget/local.properties
+android-widget/app/google-services.json
+*.jks
+*.keystore
