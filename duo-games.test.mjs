@@ -73,3 +73,20 @@ test('Memory Match keeps cards secret, enforces turns, and ends after eight pair
   assert.deepEqual(game.scores, [0, 8]);
   assert.equal(game.finished, true);
 });
+
+test('Hard mode gives both players the same expanded board and harder questions', () => {
+  const players = [{ name: 'A' }, { name: 'B' }];
+  const duo = createDuoGame('memory', 'hard');
+  const board = duoView({ game: 'memory', duo, players }, players[1]);
+  assert.equal(board.totalPairs, 12);
+  assert.equal(board.cards.length, 24);
+  assert.equal(duo.revealMs, 800);
+  for (const [game, rounds] of [['same', 7], ['know', 8]]) {
+    const room = { game, duo: createDuoGame(game, 'hard'), players };
+    const first = duoView(room, players[0]);
+    const second = duoView(room, players[1]);
+    assert.equal(first.totalRounds, rounds);
+    assert.equal(first.options.length, 6);
+    assert.deepEqual(first.options, second.options);
+  }
+});

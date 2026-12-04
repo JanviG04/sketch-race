@@ -28,6 +28,7 @@ function renderDuoGame(target, state, move) {
   }
 
   text('h1', duoTitles[state.game]);
+  if (state.difficulty === 'hard') text('p', 'Hard mode', 'score-line');
   if (state.game === 'same') text('p', `Matches together: ${game.scores[0]}/${game.totalRounds}`, 'score-line');
   else text('p', `You: ${game.scores[game.seat]} · ${player}: ${game.scores[other]}`, 'score-line');
 
@@ -41,8 +42,9 @@ function renderDuoGame(target, state, move) {
   }
 
   if (state.game === 'memory') {
+    text('p', `${game.scores[0] + game.scores[1]} of ${game.totalPairs} pairs found`);
     text('p', game.turn === game.seat ? 'Your turn · Flip two cards' : `${player} is choosing cards`);
-    const board = text('div', '', 'memory-board');
+    const board = text('div', '', game.totalPairs > 8 ? 'memory-board memory-hard' : 'memory-board');
     game.cards.forEach((icon, index) => {
       const matched = game.matched.includes(index);
       const card = button(board, icon ?? '♡', 'flip', index, !game.canFlip || icon !== null);

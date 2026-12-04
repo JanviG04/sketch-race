@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { labels, recognize } from './judge.mjs';
 import { createDoodleApi } from './doodles.mjs';
-import { createDuoGame, duoView, gameIds, playDuo } from './duo-games.mjs';
+import { createDuoGame, difficulties, duoView, gameIds, playDuo } from './duo-games.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const hardSketch = ['bicycle', 'umbrella', 'sailboat', 'cat', 'flower', 'tree'];
 const maxAge = 2 * 60 * 60 * 1000;
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -68,16 +69,16 @@ function startMatch(room, pick) {
   room.replay = new Set();
   room.winner = null;
   if (room.game === 'sketch') {
-    room.prompts = pick();
+    room.prompts = pick(room.difficulty);
     for (const player of room.players) Object.assign(player, drawingState());
   } else {
-    room.duo = createDuoGame(room.game);
+    room.duo = createDuoGame(room.game, room.difficulty);
   }
 }
 
 function view(room, player, seenMatch) {
   const opponent = room.players.find(other => other !== player);
-  const replay = { match: room.match, replayReady: room.replay.has(player) };
+  const replay = { match: room.match, replayReady: room.replay.has(player), difficulty: room.difficulty };
   if (room.duo) {
     return { ...replay, code: room.code, game: room.game, status: room.duo.finished ? 'finished'
       : opponent ? 'playing' : 'waiting', duo: duoView(room, player) };
@@ -108,8 +109,8 @@ function view(room, player, seenMatch) {
   };
 }
 
-export function createGameServer(judge = recognize, pick = () => {
-  const available = [...labels];
+export function createGameServer(judge = recognize, pick = difficulty => {
+  const available = difficulty === 'hard' ? labels.filter(label => hardSketch.includes(label)) : [...labels];
   return Array.from({ length: 3 }, () => available.splice(randomInt(available.length), 1)[0]);
 }, doodles = createDoodleApi()) {
   const rooms = new Map();
@@ -151,7 +152,9 @@ export function createGameServer(judge = recognize, pick = () => {
           } while (rooms.has(code));
           const game = body.game ?? 'sketch';
           if (!gameIds.includes(game)) throw new GameError(400, 'Choose a game.');
-          room = { code, game, players: [], match: 0, activity: Date.now() };
+          const difficulty = body.difficulty ?? 'classic';
+          if (!difficulties.includes(difficulty)) throw new GameError(400, 'Choose a difficulty.');
+          room = { code, game, difficulty, players: [], match: 0, activity: Date.now() };
           startMatch(room, pick);
           rooms.set(code, room);
         } else {

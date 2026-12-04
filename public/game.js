@@ -184,7 +184,7 @@ function show(next) {
   }
   if (next.status === 'playing') {
     $('challenge').textContent = 'Draw ' + (/^[aeiou]/.test(next.prompt) ? 'an ' : 'a ') + next.prompt;
-    $('round').textContent = `Round ${next.round + 1} of 3`;
+    $('round').textContent = `Round ${next.round + 1} of 3${next.difficulty === 'hard' ? ' · Hard' : ''}`;
     $('progress').textContent = `You completed ${next.round}/3 · ${next.opponent} completed ${next.opponentRound}/3`;
     const partnerStrokes = next.opponentPreview ?? [];
     $('partner-label').textContent = `${next.opponent}’s live drawing · Round ${next.opponentRound + 1}`;
@@ -228,8 +228,10 @@ $('room-form').addEventListener('submit', async event => {
   buttons.forEach(button => { button.disabled = true; });
   $('lobby-message').textContent = '';
   try {
-    const game = new FormData(form).get('game');
-    const entered = await request(join ? '/api/join' : '/api/rooms', { name: $('name').value, code, game });
+    const fields = new FormData(form);
+    const entered = await request(join ? '/api/join' : '/api/rooms', {
+      name: $('name').value, code, game: fields.get('game'), difficulty: fields.get('difficulty'),
+    });
     session = { token: entered.token, path: '/api/rooms/' + entered.state.code };
     show(entered.state);
     poll = setInterval(async () => {

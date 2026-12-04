@@ -3,6 +3,8 @@
 The **Play Together** game picker includes Sketch Race, **How Well Do You Know
 Me?**, **Memory Match**, and **Same Brain**. Pick a game when creating a room.
 Your partner joins the game you selected by entering your room code.
+Choose **Hard** when creating a room for more detailed drawing prompts, a
+12-pair Memory Match board, or longer quizzes with six choices per question.
 If you each created a room, one player can tap **Reset room** from the waiting
 screen and join the other's room. After a match, both players can tap
 **Play again** to start a fresh match using the same code.

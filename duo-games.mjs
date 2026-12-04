@@ -16,7 +16,28 @@ const know = [
   ['Which season would {name} choose?', 'Spring', 'Summer', 'Autumn', 'Winter'],
 ];
 const icons = ['🍓', '🌙', '🌷', '🧁', '🍒', '⭐', '🐱', '🌈'];
+const hardIcons = [...icons, '🍉', '🌸', '🍰', '☀️'];
+const hardSame = [
+  ['Choose one long-distance tradition to keep.', 'Sunday calls', 'Shared playlists', 'Goodnight photos', 'Monthly letters', 'Movie nights', 'Surprise doodles'],
+  ['What makes a great first day together after a trip?', 'Breakfast out', 'A long walk', 'Cooking together', 'Unpacking and resting', 'Visiting a favorite spot', 'An unplanned day'],
+  ['Pick a small souvenir for us.', 'Postcard', 'Keychain', 'Photo strip', 'Local snack', 'Pressed flower', 'Fridge magnet'],
+  ['Pick a rainy-day activity together.', 'Bake cookies', 'Solve a puzzle', 'Watch a series', 'Read together', 'Build a blanket fort', 'Make a playlist'],
+  ['Pick one thing to save for our next trip.', 'Better view', 'Extra night', 'Special dinner', 'Local tour', 'Comfy travel', 'A surprise activity'],
+  ['Choose a little gift to exchange.', 'Handmade card', 'Favorite snack', 'Tiny plant', 'Printed photo', 'Book', 'Matching keychains'],
+  ['Pick a photo we would frame.', 'A candid laugh', 'A sunset selfie', 'First trip together', 'A silly photo booth shot', 'Matching outfits', 'A quiet breakfast'],
+];
+const hardKnow = [
+  ['When {name} feels overwhelmed, what helps first?', 'A practical plan', 'A quiet break', 'Someone listening', 'A change of scenery', 'A comforting meal', 'A funny distraction'],
+  ['What would {name} notice first in a new place?', 'The music', 'The lighting', 'Interesting people', 'The food smells', 'The decor', 'The view'],
+  ['Which small gesture would mean most to {name}?', 'Remembering a detail', 'Sending a photo', 'Planning a surprise', 'Helping with a task', 'Checking in early', 'Making time for a call'],
+  ['Which skill would {name} learn for fun?', 'Photography', 'Baking', 'Dancing', 'Making pottery', 'Playing piano', 'Speaking another language'],
+  ['How would {name} spend an unexpected free hour?', 'Take a nap', 'Call someone', 'Finish a small task', 'Go outside', 'Listen to music', 'Try a hobby'],
+  ['What would {name} choose for a phone-free evening?', 'Read', 'Cook', 'Draw', 'Play a board game', 'Walk', 'Talk over tea'],
+  ['Which would {name} keep from a memorable day?', 'A ticket stub', 'A photo', 'A short journal entry', 'A tiny souvenir', 'A voice note', 'A playlist'],
+  ['What does {name} most enjoy planning?', 'Trips', 'Meals', 'Gifts', 'Outfits', 'Celebrations', 'A relaxed weekend'],
+];
 export const gameIds = ['sketch', 'know', 'memory', 'same'];
+export const difficulties = ['classic', 'hard'];
 
 function shuffled(items) {
   const result = [...items];
@@ -27,12 +48,16 @@ function shuffled(items) {
   return result;
 }
 
-export function createDuoGame(mode) {
+export function createDuoGame(mode, difficulty = 'classic') {
   const base = { scores: [0, 0], finished: false, revision: 0 };
+  const hard = difficulty === 'hard';
   if (mode === 'memory') {
-    return { ...base, deck: shuffled([...icons, ...icons]), turn: 0, matched: [], flipped: [], hideAt: 0 };
+    const faces = hard ? hardIcons : icons;
+    return { ...base, deck: shuffled([...faces, ...faces]), turn: 0, matched: [], flipped: [], hideAt: 0,
+      revealMs: hard ? 800 : 1100 };
   }
-  return { ...base, questions: shuffled(mode === 'same' ? same : know), round: 0,
+  const questions = mode === 'same' ? (hard ? hardSame : same) : (hard ? hardKnow : know);
+  return { ...base, questions: shuffled(questions), round: 0,
     answers: [null, null], ready: [false, false] };
 }
 
@@ -48,7 +73,7 @@ export function duoView(room, player, now = Date.now()) {
       ...base, turn: game.turn, matched: game.matched,
       cards: game.deck.map((icon, index) => game.matched.includes(index) || showing.includes(index) ? icon : null),
       canFlip: !game.finished && game.turn === seat && (!game.hideAt || now >= game.hideAt),
-      totalPairs: icons.length,
+      totalPairs: game.deck.length / 2,
     };
   }
   const [question, ...options] = game.questions[game.round];
@@ -95,7 +120,7 @@ function flipCard(game, seat, body, now) {
       game.scores[seat]++;
       game.finished = game.matched.length === game.deck.length;
     } else {
-      game.hideAt = now + 1100;
+      game.hideAt = now + game.revealMs;
       game.turn = 1 - seat;
     }
   }
