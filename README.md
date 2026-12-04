@@ -3,7 +3,7 @@
 The **Play Together** game picker includes Sketch Race, **How Well Do You Know
 Me?**, **Memory Match**, and **Same Brain**. Pick a game when creating a room.
 Your partner joins the game you selected by entering your room code.
-Choose **Hard** when creating a room for more detailed drawing prompts, a
+Choose **Hard** when creating a room for a separate set of drawing prompts, a
 12-pair Memory Match board, or longer quizzes with six choices per question.
 If you each created a room, one player can tap **Reset room** from the waiting
 screen and join the other's room. After a match, both players can tap
@@ -30,8 +30,10 @@ player creates a room and shares the six-character code. The other enters the co
 and joins. Draw with a finger, stylus, or mouse, then choose **Check drawing**.
 During the match, each player can see the other player's current sketch update
 as they draw. After the match, both players can review the submitted drawings.
-The judge compares the shape of your sketch with examples from 12 prompt
-categories. You can retry the same round when it guesses a different category.
+The judge compares the shape of your sketch with labeled examples. Classic can
+pick from 12 prompts. Hard uses six exclusive prompts: eyeglasses, guitar,
+helicopter, hourglass, butterfly, and snowflake. You can retry the same round
+when the judge guesses a different category.
 The classifier runs locally using the bundled examples.
 
 ## Play on two devices on the same Wi-Fi
@@ -64,5 +66,6 @@ independent progress, and the winner.
 [Quick, Draw! Dataset](https://github.com/googlecreativelab/quickdraw-dataset),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Only the recognized drawings and their category labels are included.
-The classifier uses 100 examples per category. A separate check on the next
-20 drawings per category yielded 191 correct guesses out of 240.
+The classifier uses 100 examples per category. Tests on 20 separate drawings
+per prompt yielded 191 correct guesses out of 240 for Classic and 97 out of
+120 for the six Hard prompts.

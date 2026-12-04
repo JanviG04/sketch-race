@@ -5,7 +5,8 @@ const cells = grid * grid;
 const filled = 100;
 const diagonal = Math.SQRT2;
 const corpus = JSON.parse(readFileSync(new URL('./quickdraw-samples.json', import.meta.url), 'utf8'));
-export const labels = Object.keys(corpus);
+export const hardLabels = ['eyeglasses', 'guitar', 'helicopter', 'hourglass', 'butterfly', 'snowflake'];
+export const labels = Object.keys(corpus).filter(label => !hardLabels.includes(label));
 
 function features(strokes) {
   const xs = strokes.flatMap(stroke => stroke[0]);
@@ -87,6 +88,13 @@ export function createJudge(examples) {
   };
 }
 
-export const recognize = createJudge(
-  Object.fromEntries(Object.entries(corpus).map(([label, sketches]) => [label, sketches.slice(0, 100)])),
-);
+function examplesFor(categories) {
+  return Object.fromEntries(categories.map(label => [label, corpus[label].slice(0, 100)]));
+}
+
+const recognizeClassic = createJudge(examplesFor(labels));
+const recognizeHard = createJudge(examplesFor([...labels, ...hardLabels]));
+
+export function recognize(strokes, difficulty = 'classic') {
+  return (difficulty === 'hard' ? recognizeHard : recognizeClassic)(strokes);
+}

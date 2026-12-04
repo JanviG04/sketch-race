@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createGameServer } from './server.mjs';
-import { recognize } from './judge.mjs';
+import { hardLabels, labels, recognize } from './judge.mjs';
+
+test('Hard drawing prompts do not appear in Classic', () => {
+  assert.equal(hardLabels.length, 6);
+  assert.equal(labels.length, 12);
+  assert.ok(hardLabels.every(label => !labels.includes(label)));
+});
 
 test('the real classifier recognizes a rough house and rejects a single dot', () => {
   const house = [

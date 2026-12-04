@@ -2,12 +2,11 @@ import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { labels, recognize } from './judge.mjs';
+import { hardLabels, labels, recognize } from './judge.mjs';
 import { createDoodleApi } from './doodles.mjs';
 import { createDuoGame, difficulties, duoView, gameIds, playDuo } from './duo-games.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const hardSketch = ['bicycle', 'umbrella', 'sailboat', 'cat', 'flower', 'tree'];
 const maxAge = 2 * 60 * 60 * 1000;
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -110,7 +109,7 @@ function view(room, player, seenMatch) {
 }
 
 export function createGameServer(judge = recognize, pick = difficulty => {
-  const available = difficulty === 'hard' ? labels.filter(label => hardSketch.includes(label)) : [...labels];
+  const available = [...(difficulty === 'hard' ? hardLabels : labels)];
   return Array.from({ length: 3 }, () => available.splice(randomInt(available.length), 1)[0]);
 }, doodles = createDoodleApi()) {
   const rooms = new Map();
@@ -232,7 +231,7 @@ export function createGameServer(judge = recognize, pick = difficulty => {
       const judgingMatch = room.match;
       let guess;
       try {
-        guess = await judge(body.strokes);
+        guess = await judge(body.strokes, room.difficulty);
       } catch (error) {
         console.error('Drawing judge:', error.message);
         throw new GameError(503, 'The drawing judge is unavailable. Try again in a moment.');
